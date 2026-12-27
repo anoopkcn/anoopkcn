@@ -205,7 +205,6 @@ video {
 
 /* code */
 pre > code {
-    border: none;
     padding: 15px;
     font-family: "ZedMono", "ZedMono Fallback", monospace;
     font-size: 1em;
@@ -227,8 +226,10 @@ pre {
 
 code {
     border-radius: 4px;
-    border: 1px solid rgba(211, 211, 211, 0.5);
-    padding: 0 4px;
+    padding: 1px 0.3em;
+    background-color: var(--code-ground);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     font-family: "ZedMono", "ZedMono Fallback", monospace;
     font-size: 1em;
 }
