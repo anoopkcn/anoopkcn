@@ -32,6 +32,16 @@
             </div>
         </ctx>
     </dl>
+    <div class="pane-prev-next">
+        <div class="pane-group" :if="$page.prevPage?()">
+            <span class="pane-label">Previous post</span>
+            <a href="$if.link()" :text="$if.title"></a>
+        </div>
+        <div class="pane-group" :if="$page.nextPage?()">
+            <span class="pane-label">Next post</span>
+            <a href="$if.link()" :text="$if.title"></a>
+        </div>
+    </div>
 </div>
 <main id="main">
     <div class="content post">
@@ -59,16 +69,6 @@
     </div>
 </main>
 <div id="pane-right">
-    <div class="pane-prev-next">
-        <div class="pane-group" :if="$page.prevPage?()">
-            <span class="pane-label">Previous post</span>
-            <a href="$if.link()" :text="$if.title"></a>
-        </div>
-        <div class="pane-group" :if="$page.nextPage?()">
-            <span class="pane-label">Next post</span>
-            <a href="$if.link()" :text="$if.title"></a>
-        </div>
-    </div>
     <ctx :if="$page.custom.getOr('toc', false)">
         <nav class="toc" aria-label="On this page">
             <span class="pane-label">TREE</span>
@@ -76,6 +76,24 @@
         </nav>
         <script :html="$site.asset('toc.js').bytes()"></script>
     </ctx>
+    <dl class="post-meta">
+        <div>
+            <dt>Published</dt>
+            <dd :text="$page.date.format('2 January 2006')"></dd>
+        </div>
+        <ctx :if="$page.custom.get?('edited')">
+            <div>
+                <dt>Edited</dt>
+                <dd :text="$if.parseDate().format('2 January 2006')"></dd>
+            </div>
+        </ctx>
+        <ctx :if="$page.custom.get?('origin')">
+            <div>
+                <dt>Origin</dt>
+                <dd :text="$if"></dd>
+            </div>
+        </ctx>
+    </dl>
     <ctx :if="$page.content().contains('<video')">
         <script :html="$site.asset('lazy-video.js').bytes()"></script>
     </ctx>

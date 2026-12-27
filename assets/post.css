@@ -192,14 +192,20 @@ figure img.full {
     scroll-margin-top: 1rem;
 }
 
-/* post details at the bottom of the left pane */
+/* post details at the bottom of the right pane; below 1280px, where that
+   pane is hidden, a copy in the left pane shows instead */
 .post-meta {
     margin: auto 0 0;
-    padding: 20px 12px 0;
+    padding: 20px 0 0;
     border-top: 1px solid var(--rule);
     display: flex;
     flex-direction: column;
     gap: 14px;
+}
+
+.pane-left .post-meta {
+    display: none;
+    padding: 20px 12px 0;
 }
 
 .post-meta dt {
@@ -211,16 +217,19 @@ figure img.full {
     color: var(--text);
 }
 
-/* previous and next post, above the contents in the right pane */
+/* previous and next post at the bottom of the left pane */
 .pane-prev-next {
+    margin-top: auto;
+    padding: 20px 12px 0;
+    border-top: 1px solid var(--rule);
     display: flex;
     flex-direction: column;
     gap: 18px;
 }
 
-/* with contents, the pane fills the viewport and only the contents list
-   scrolls, so the previous and next links stay put above it */
-.pane-right .pane-inner:has(> .toc) {
+/* the pane fills the viewport and only the contents list scrolls, so its
+   label stays put above it and the post details below it */
+.pane-right .pane-inner:has(> .post-meta) {
     height: 100vh;
     overflow: hidden;
 }
@@ -241,25 +250,37 @@ figure img.full {
     display: none;
 }
 
-/* the right pane has the links; the bottom row is for narrower screens */
+/* the left pane has the links; the bottom row is for narrower screens */
 #prev-next {
     display: none;
 }
 
-/* below 1280px the right pane is hidden: contents above the post,
-   previous and next below it */
+/* below 1280px the right pane is hidden: contents above the post, details
+   above the previous and next links in the left pane */
 @media screen and (max-width: 1279px) {
     .toc-inline {
         display: block;
     }
 
-    #prev-next {
+    .pane-left .post-meta {
         display: flex;
+    }
+
+    .post-meta + .pane-prev-next {
+        margin-top: 0;
     }
 }
 
 @media screen and (max-width: 799px) {
-    .post-meta {
+    .pane-prev-next {
+        display: none;
+    }
+
+    #prev-next {
+        display: flex;
+    }
+
+    .pane-left .post-meta {
         padding: 0;
         border-top: none;
         flex-direction: row;
