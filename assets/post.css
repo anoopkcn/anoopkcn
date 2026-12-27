@@ -206,12 +206,17 @@ figure img.full {
     scroll-margin-top: 1rem;
 }
 
+.post-meta,
+.pane-prev-next {
+    border-top: 1px solid;
+    border-image: linear-gradient(to right, transparent, var(--rule) 30% 70%, transparent) 1;
+}
+
 /* post details at the bottom of the right pane; below 1280px, where that
    pane is hidden, a copy in the left pane shows instead */
 .post-meta {
     margin: auto 0 0;
     padding: 20px 0 0;
-    border-top: 1px solid var(--rule);
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -235,7 +240,6 @@ figure img.full {
 .pane-prev-next {
     margin-top: auto;
     padding: 20px 12px 0;
-    border-top: 1px solid var(--rule);
     display: flex;
     flex-direction: column;
     gap: 18px;
