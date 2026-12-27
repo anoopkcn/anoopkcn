@@ -56,17 +56,13 @@ body {
 
 /* panes */
 .pane {
-    background: var(--pane);
     font-size: 0.85rem;
     line-height: 1.45;
 }
 
 .pane-left {
+    background: var(--pane);
     border-right: 1px solid var(--rule);
-}
-
-.pane-right {
-    border-left: 1px solid var(--rule);
 }
 
 .pane-inner {
