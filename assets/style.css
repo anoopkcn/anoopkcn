@@ -206,7 +206,6 @@ video {
 /* code */
 pre > code {
     padding: 15px;
-    font-family: "ZedMono", "ZedMono Fallback", monospace;
     font-size: 1em;
     line-height: 1.3em !important;
     display: inline-block;
@@ -230,8 +229,8 @@ code {
     background-color: var(--code-ground);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
-    font-family: "ZedMono", "ZedMono Fallback", monospace;
-    font-size: 1em;
+    font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    font-size: 0.92em;
 }
 
 .block {

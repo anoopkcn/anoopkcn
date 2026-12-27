@@ -128,11 +128,6 @@ figure img.full {
     margin-top: 0.5em;
 }
 
-/* the sidebar contents use the code font */
-.pane-right .toc {
-    font-family: "ZedMono", "ZedMono Fallback", monospace;
-}
-
 .toc {
     display: flex;
     flex-direction: column;

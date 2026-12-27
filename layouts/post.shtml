@@ -4,9 +4,6 @@
     <ctx :if="$page.content().contains('<em>').or($page.content().contains('<figure'))">
         <link rel="preload" href="$site.asset('fonts/zed/zed-sans-italic.woff2').link()" as="font" type="font/woff2" crossorigin>
     </ctx>
-    <ctx :if="$page.content().contains('<code').or($page.custom.getOr('toc', false))">
-        <link rel="preload" href="$site.asset('fonts/zed/zed-mono-regular.woff2').link()" as="font" type="font/woff2" crossorigin>
-    </ctx>
     <ctx :if="$page.custom.getOr('math', false)">
         <style :html="$site.asset('Temml-Local.css').bytes()"></style>
         <script defer src="$site.asset('temml.min.js').link()"></script>

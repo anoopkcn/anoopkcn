@@ -1,18 +1,16 @@
 /* The Zed fonts, each face split in three so a page downloads only what it shows:
-   - the core file: ASCII, Latin-1, common punctuation and four arrows (the mono core
-     also has box drawing);
+   - the core file: ASCII, Latin-1, common punctuation and four arrows;
    - -latin-ext: Latin Extended-A, for names such as "Šmuc";
-   - -symbols: the other punctuation and arrows, math operators, and box drawing for
-     the sans faces.
+   - -symbols: the other punctuation and arrows, math operators and box drawing.
    unicode-range makes the browser fetch a file only for a page that uses one of its
    characters. All are pyftsubset subsets of the zed-*-extended*.woff2 files that commit
-   9f055fc added. The sans files carry no OpenType features; the mono core keeps calt,
-   the code ligatures.
+   9f055fc added. The files carry no OpenType features. Code uses the fonts already on the
+   reader's device, see style.css.
    font-display: swap draws text in the fallback faces at the end of this file until a
    Zed face arrives, then switches. Not optional: with the CSS inlined a page draws before
    GitHub Pages serves a font (~200 ms on a cold cache), and optional then kept the
    fallback for the whole page view. The preloads in base.shtml (regular, bold) and
-   post.shtml (italic, mono) still start the core files early.
+   post.shtml (italic) still start the core files early.
    The URLs are absolute because this file is inlined into every page. */
 
 @font-face {
@@ -123,38 +121,10 @@
     unicode-range: U+2000-200D, U+2010-2012, U+2015-2017, U+201A-201B, U+201E-2021, U+2023-2025, U+2027, U+202F-2040, U+2043-204B, U+204E, U+2050-2054, U+205D, U+2194-21FC, U+2200-2211, U+2213-22FF, U+27DC, U+FFFD, U+2500-257F;
 }
 
-@font-face {
-    font-family: "ZedMono";
-    src: url("/fonts/zed/zed-mono-regular.woff2") format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-    unicode-range: U+20-7E, U+A0-FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026, U+20AC, U+2122, U+2190-2193, U+2212, U+2500-257F;
-}
-
-@font-face {
-    font-family: "ZedMono";
-    src: url("/fonts/zed/zed-mono-regular-latin-ext.woff2") format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-    unicode-range: U+100-17F, U+2C6, U+2DA, U+2DC;
-}
-
-@font-face {
-    font-family: "ZedMono";
-    src: url("/fonts/zed/zed-mono-regular-symbols.woff2") format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-    unicode-range: U+2000-200D, U+2010-2012, U+2015-2017, U+201A-201B, U+201E-2021, U+2023-2025, U+2027, U+202F-2040, U+2043-204B, U+204E, U+2050-2054, U+205D, U+2194-21FC, U+2200-2211, U+2213-22FF, U+27DC, U+FFFD;
-}
-
 /* Fallbacks shown until the Zed faces arrive, scaled to Zed's average letter width and
    given its ascent and descent, so the text keeps its line breaks and baseline when the
-   font swaps. Arial, Liberation Sans and Arimo share metrics, as do Menlo and DejaVu Sans
-   Mono. Italic is synthesized from these. Computed with fontTools from the woff2 files
-   and the system fonts. */
+   font swaps. Arial, Liberation Sans and Arimo share metrics. Italic is synthesized
+   from these. Computed with fontTools from the woff2 files and the system fonts. */
 @font-face {
     font-family: "ZedSans Fallback";
     src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo");
@@ -172,14 +142,5 @@
     size-adjust: 117.60%;
     ascent-override: 82.23%;
     descent-override: 24.06%;
-    line-gap-override: 0%;
-}
-
-@font-face {
-    font-family: "ZedMono Fallback";
-    src: local("Menlo"), local("Menlo-Regular"), local("DejaVu Sans Mono");
-    size-adjust: 99.65%;
-    ascent-override: 97.04%;
-    descent-override: 28.40%;
     line-gap-override: 0%;
 }
