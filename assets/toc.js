@@ -12,6 +12,8 @@ function highlight() {
     headings.forEach((h, i) => {
         if (h && h.getBoundingClientRect().top <= line) current = links[i];
     });
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    if (window.scrollY > 0 && window.scrollY >= end - 2) current = links.at(-1);
     if (current === active) return;
     if (active) active.classList.remove('active');
     active = current;
