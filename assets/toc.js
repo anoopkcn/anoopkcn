@@ -1,7 +1,7 @@
 // Highlight the section being read in the right pane's contents list.
 const toc = document.querySelector('.toc');
 const list = toc.querySelector(':scope > ul');
-const links = [...toc.querySelectorAll('a[href^="#"]')];
+const links = [...list.querySelectorAll(':scope > li > ul > li > a[href^="#"]')];
 const headings = links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))));
 
 let active = null;

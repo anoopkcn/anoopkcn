@@ -71,7 +71,7 @@
 <div id="pane-right">
     <ctx :if="$page.custom.getOr('toc', false)">
         <nav class="toc" aria-label="On this page">
-            <span class="pane-label">TREE</span>
+            <span class="pane-label">Tree</span>
             <ctx :html="$page.toc()"></ctx>
         </nav>
         <script :html="$site.asset('toc.js').bytes()"></script>

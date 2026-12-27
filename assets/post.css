@@ -136,7 +136,7 @@ figure img.full {
 .toc {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 4px;
 }
 
 .toc ul {
@@ -145,45 +145,59 @@ figure img.full {
     margin: 0;
 }
 
-.toc > ul > li > ul {
-    font-size: 0.8rem;
-    line-height: 1.4;
+.toc ul ul ul {
+    display: none;
 }
 
-/* sections: bright, with room above each group */
-.toc > ul > li > ul > li + li {
-    margin-top: 16px;
+.toc > ul > li > ul > li {
+    --line: 1.4em;
+    --space: 7px;
+    position: relative;
+    padding-left: 20px;
+    font-size: 0.76rem;
+    line-height: var(--line);
+}
+
+.toc > ul > li > ul > li::before,
+.toc > ul > li > ul > li::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 4px;
+    border: 0 solid #4f545f;
+    border-left-width: 1px;
+}
+
+.toc > ul > li > ul > li::before {
+    bottom: 0;
+}
+
+.toc > ul > li > ul > li:last-child::before {
+    display: none;
+}
+
+.toc > ul > li > ul > li::after {
+    width: 9px;
+    height: calc(var(--space) + var(--line) / 2);
+    border-bottom-width: 1px;
+    border-bottom-left-radius: 6px;
 }
 
 .toc > ul > li > ul > li > a {
-    color: var(--bright);
-}
-
-/* subsections: muted, hung on a guide line */
-.toc ul ul ul {
-    margin: 7px 0 0 2px;
-    border-left: 1px solid var(--rule);
-}
-
-.toc ul ul ul li + li {
-    margin-top: 6px;
-}
-
-.toc ul ul ul a {
     display: block;
-    margin-left: -1px;
-    padding-left: 12px;
-    border-left: 2px solid transparent;
-    color: var(--muted);
+    padding: var(--space) 0;
+    color: var(--text);
 }
 
-.toc a:hover,
-.toc a.active {
+.toc > ul > li > ul > li > a:hover,
+.toc > ul > li > ul > li > a.active {
     color: var(--accent);
 }
 
-.toc ul ul ul a.active {
-    border-left-color: var(--accent);
+.toc > ul > li > ul > li:has(~ li > a.active)::before,
+.toc > ul > li > ul > li:has(> a.active)::after {
+    border-color: var(--accent);
+    z-index: 1;
 }
 
 .post h2[id],
