@@ -3,7 +3,7 @@
 .date   = .date("2026-11-24T22:15:00"),
 .authors = ["Anoop K Chandran"],
 .layout = "post.shtml",
-.custom = {"math": false, "toc": true, "abstract":"I wrote a fuzzy finder in Zig to see how quickly I could search a million file paths. Along the way I had to work out why it kept picking the wrong directory when I typed src."},
+.custom = {"math": false, "toc": true, "abstract":"How fast can a fuzzy picker pick, if you only need it to pick and nothing else?"},
 .draft  = false,
 ---
 
