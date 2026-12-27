@@ -3,7 +3,9 @@
 //   arrive, and images are loaded lazily, except a first image near the top;
 // - every <video> gets its size and preload="none", so it costs nothing at page
 //   load (assets/lazy-video.js fetches it when it comes near the viewport);
-// - the inlined CSS and the standalone .css files are minified.
+// - highlighting spans that no CSS rule colors are removed;
+// - the inlined CSS and the standalone .css files are minified, and a page's inlined
+//   CSS keeps only the rules whose classes and ids the page or its scripts mention.
 // Under `zine` dev none of this runs, and the pages work without it.
 //
 // usage: node scripts/optimize-pages.mjs [public]
@@ -139,6 +141,49 @@ function minifyCss(css) {
     .trim();
 }
 
+const STYLE = /<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi;
+const RULE = /\s*([^{}]+)\{((?:"[^"]*"|'[^']*'|[^{}"'])*)\}/g;
+
+const selectorsIn = (prelude) => prelude.split(/,(?![^()]*\))/);
+const namesIn = (selector) =>
+  [...selector.replace(/:not\([^()]*\)/g, "").matchAll(/[.#]([A-Za-z_][\w-]*)/g)].map((m) => m[1]);
+
+function mentionedNames(html) {
+  const mentions = html.matchAll(/\s(?:class|id)="([^"]*)"|<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi);
+  return new Set([...mentions].flatMap((m) => (m[1] ?? m[2]).match(/[A-Za-z_][\w-]*/g) ?? []));
+}
+
+function dropUnusedRules(css, names) {
+  const isUsed = (selector) => namesIn(selector).every((name) => names.has(name));
+  return css
+    .replace(RULE, (rule, prelude, body) => {
+      if (prelude.startsWith("@")) return rule;
+      const used = selectorsIn(prelude).filter(isUsed);
+      return used.length ? `${used.join(",")}{${body}}` : "";
+    })
+    .replace(/\s*@[^{}]*\{\}/g, "");
+}
+
+function tokenColors(css) {
+  return [...css.matchAll(RULE)]
+    .flatMap(([, prelude]) => selectorsIn(prelude))
+    .map((selector) => /^code(?:\.([\w-]+))? ((?:\.[\w-]+)+)$/.exec(selector))
+    .filter(Boolean)
+    .map(([, language, classes]) => ({ language, classes: classes.slice(1).split(".") }));
+}
+
+function dropPlainSpans(code, language, colors) {
+  const rules = colors.filter((rule) => !rule.language || rule.language === language);
+  const kept = [];
+  return code.replace(/<span class="([^"]*)">|<\/span>/g, (tag, classes) => {
+    if (classes === undefined) return kept.pop() ? tag : "";
+    const own = classes.split(" ");
+    const used = new Set(rules.filter((rule) => rule.classes.every((c) => own.includes(c))).flatMap((rule) => rule.classes));
+    kept.push(used.size > 0);
+    return used.size ? `<span class="${[...used].join(" ")}">` : "";
+  });
+}
+
 const FIRST_SCREEN_CHARACTERS = 1500;
 
 function isBelowFirstScreen(html, offset) {
@@ -151,18 +196,21 @@ const ATTRS = `((?:"[^"]*"|'[^']*'|[^'">])*)`;
 // Comments and scripts are matched so that nothing inside them is rewritten.
 const TOKEN = new RegExp(
   `<!--[\\s\\S]*?-->|<script\\b[^>]*>[\\s\\S]*?</script\\s*>` +
-  `|<style\\b([^>]*)>([\\s\\S]*?)</style\\s*>` +
+  `|<style\\b[^>]*>[\\s\\S]*?</style\\s*>` +
+  `|<code class="([\\w-]+)">([\\s\\S]*?)</code\\s*>` +
   `|<img\\b${ATTRS}>` +
   `|<video\\b${ATTRS}>([\\s\\S]*?)</video\\s*>`, "gi");
 
 function optimize(html) {
   let images = 0, videos = 0;
-  const out = html.replace(TOKEN, (whole, styleAttrs, css, img, video, videoBody, offset) => {
-    if (css !== undefined) return `<style${styleAttrs}>${minifyCss(css)}</style>`;
+  const minified = html.replace(STYLE, (_, attrs, css) => `<style${attrs}>${minifyCss(css)}</style>`);
+  const colors = tokenColors([...minified.matchAll(STYLE)].map((m) => m[2]).join(""));
+  const body = minified.replace(TOKEN, (whole, language, code, img, video, videoBody, offset) => {
+    if (code !== undefined) return `<code class="${language}">${dropPlainSpans(code, language, colors)}</code>`;
     if (img !== undefined) {
       let add = sizeAttrs(img, sizeOf(attr(img, "src")));
       // a first image near the top may be in view when the page opens, so it is not delayed
-      if ((images++ > 0 || isBelowFirstScreen(html, offset)) && !has(img, "loading")) add += ' loading="lazy"';
+      if ((images++ > 0 || isBelowFirstScreen(minified, offset)) && !has(img, "loading")) add += ' loading="lazy"';
       if (!has(img, "decoding")) add += ' decoding="async"';
       return `<img${img.replace(/\s*\/?$/, "")}${add}>`;
     }
@@ -174,6 +222,8 @@ function optimize(html) {
     }
     return whole;
   });
+  const names = mentionedNames(body);
+  const out = body.replace(STYLE, (_, attrs, css) => `<style${attrs}>${dropUnusedRules(css, names)}</style>`);
   return { out, images, videos };
 }
 
