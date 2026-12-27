@@ -201,25 +201,31 @@ code.diff .attribute {
 }
 
 
-/* bash: order matters, a later rule wins for tokens with several classes
+/* bash and sh: order matters, a later rule wins for tokens with several classes
    (a variable inside a string is .string.embedded.property) */
-code.bash .keyword {
+code.bash .keyword,
+code.sh .keyword {
   color: var(--light-red);
 }
 
-code.bash .function {
+code.bash .function,
+code.sh .function {
   color: var(--blue);
 }
 
-code.bash .string {
+code.bash .string,
+code.sh .string {
   color: var(--dark-yellow);
 }
 
 code.bash .operator,
-code.bash .embedded {
+code.sh .operator,
+code.bash .embedded,
+code.sh .embedded {
   color: var(--cyan);
 }
 
-code.bash .property {
+code.bash .property,
+code.sh .property {
   color: var(--light-yellow);
 }
