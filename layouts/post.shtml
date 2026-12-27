@@ -70,13 +70,6 @@
         </div>
     </div>
     <ctx :if="$page.custom.getOr('toc', false)">
-        <div class="read-progress" aria-hidden="true" hidden>
-            <div class="read-progress-row">
-                <span class="read-progress-bar"><span class="read-progress-fill"></span></span>
-                <span class="read-progress-pct">00%</span>
-            </div>
-            <span class="pane-label read-progress-time"></span>
-        </div>
         <nav class="toc" aria-label="On this page">
             <span class="pane-label">TREE</span>
             <ctx :html="$page.toc()"></ctx>
