@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 424" width="760" height="424" role="img" aria-label="Whole runs in filter mode on 1,000,000 paths: hay takes 5.9 to 20.3 ms, fzf takes 41.6 to 644.2 ms, for the same six queries">
+<title>Whole runs in filter mode on 1,000,000 paths: hay takes 5.9 to 20.3 ms, fzf takes 41.6 to 644.2 ms, for the same six queries</title>
+<rect width="760" height="424" rx="10" fill="#0d1117"/>
+<g font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13" fill="#8b949e">
+<text x="40" y="52.0"># rank every match of 1,000,000 paths, whole run, fastest of 7</text>
+<text x="40" y="97.5" fill="#f0f6fc" font-weight="500">$ hay -f 'm'</text>
+<rect x="250" y="86" width="11" height="14" fill="#3fb950"/>
+<text x="271" y="97.5" fill="#f0f6fc" font-weight="700">20.3 ms</text>
+<text x="40" y="119.5">$ fzf -f 'm'</text>
+<rect x="250" y="108" width="357" height="14" fill="#6e7681"/>
+<text x="617" y="119.5">644 ms</text>
+<text x="40" y="151.5" fill="#f0f6fc" font-weight="500">$ hay -f 'main'</text>
+<rect x="250" y="140" width="11" height="14" fill="#3fb950"/>
+<text x="271" y="151.5" fill="#f0f6fc" font-weight="700">19.4 ms</text>
+<text x="40" y="173.5">$ fzf -f 'main'</text>
+<rect x="250" y="162" width="258" height="14" fill="#6e7681"/>
+<text x="518" y="173.5">466 ms</text>
+<text x="40" y="205.5" fill="#f0f6fc" font-weight="500">$ hay -f 'srcmain'</text>
+<rect x="250" y="194" width="8" height="14" fill="#3fb950"/>
+<text x="268" y="205.5" fill="#f0f6fc" font-weight="700">15.3 ms</text>
+<text x="40" y="227.5">$ fzf -f 'srcmain'</text>
+<rect x="250" y="216" width="148" height="14" fill="#6e7681"/>
+<text x="408" y="227.5">266 ms</text>
+<text x="40" y="259.5" fill="#f0f6fc" font-weight="500">$ hay -f 'zig std mem'</text>
+<rect x="250" y="248" width="8" height="14" fill="#3fb950"/>
+<text x="268" y="259.5" fill="#f0f6fc" font-weight="700">13.6 ms</text>
+<text x="40" y="281.5">$ fzf -f 'zig std mem'</text>
+<rect x="250" y="270" width="145" height="14" fill="#6e7681"/>
+<text x="405" y="281.5">263 ms</text>
+<text x="40" y="313.5" fill="#f0f6fc" font-weight="500">$ hay -f 'README'</text>
+<rect x="250" y="302" width="4" height="14" fill="#3fb950"/>
+<text x="264" y="313.5" fill="#f0f6fc" font-weight="700">6.4 ms</text>
+<text x="40" y="335.5">$ fzf -f 'README'</text>
+<rect x="250" y="324" width="24" height="14" fill="#6e7681"/>
+<text x="284" y="335.5">43.2 ms</text>
+<text x="40" y="367.5" fill="#f0f6fc" font-weight="500">$ hay -f 'qzxjkv'</text>
+<rect x="250" y="356" width="3" height="14" fill="#3fb950"/>
+<text x="263" y="367.5" fill="#f0f6fc" font-weight="700">5.9 ms</text>
+<text x="40" y="389.5">$ fzf -f 'qzxjkv'</text>
+<rect x="250" y="378" width="23" height="14" fill="#6e7681"/>
+<text x="283" y="389.5">41.6 ms</text>
+</g>
+</svg>

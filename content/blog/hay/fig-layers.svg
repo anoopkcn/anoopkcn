@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 288" width="760" height="288" role="img" aria-label="One search over 1,000,000 paths: for main, 280 ms with a byte loop and scalar scoring, 9.3 ms for hay on one core and 1.4 ms on 12; for srcmain, 243, 28 and 4.0 ms">
+<title>One search over 1,000,000 paths: for main, 280 ms with a byte loop and scalar scoring, 9.3 ms for hay on one core and 1.4 ms on 12; for srcmain, 243, 28 and 4.0 ms</title>
+<rect width="760" height="288" rx="10" fill="#0d1117"/>
+<g font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13" fill="#8b949e">
+<text x="40" y="52.0"># one search for 'main', best 100 kept</text>
+<text x="56" y="85.5">byte loop, scalar scoring, 1 core</text>
+<rect x="330" y="74" width="290" height="14" fill="#6e7681"/>
+<text x="630" y="85.5">280 ms</text>
+<text x="56" y="111.5" fill="#f0f6fc">hay, 1 core</text>
+<rect x="330" y="100" width="10" height="14" fill="#3fb950"/>
+<text x="350" y="111.5" fill="#f0f6fc" font-weight="700">9.3 ms</text>
+<text x="56" y="137.5" fill="#f0f6fc">hay, 12 cores</text>
+<rect x="330" y="126" width="2" height="14" fill="#3fb950"/>
+<text x="342" y="137.5" fill="#f0f6fc" font-weight="700">1.4 ms</text>
+<text x="40" y="174.0"># one search for 'srcmain', best 100 kept</text>
+<text x="56" y="207.5">byte loop, scalar scoring, 1 core</text>
+<rect x="330" y="196" width="251" height="14" fill="#6e7681"/>
+<text x="591" y="207.5">243 ms</text>
+<text x="56" y="233.5" fill="#f0f6fc">hay, 1 core</text>
+<rect x="330" y="222" width="29" height="14" fill="#3fb950"/>
+<text x="369" y="233.5" fill="#f0f6fc" font-weight="700">28.1 ms</text>
+<text x="56" y="259.5" fill="#f0f6fc">hay, 12 cores</text>
+<rect x="330" y="248" width="4" height="14" fill="#3fb950"/>
+<text x="344" y="259.5" fill="#f0f6fc" font-weight="700">4.0 ms</text>
+</g>
+</svg>
