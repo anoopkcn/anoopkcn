@@ -1,6 +1,6 @@
 // Finish the built pages for fast loading, with the things Zine cannot do itself:
 // - every <img> gets its width and height, so the page does not jump as images
-//   arrive, and every image after a page's first is loaded lazily;
+//   arrive, and images are loaded lazily, except a first image near the top;
 // - every <video> gets its size and preload="none", so it costs nothing at page
 //   load (assets/lazy-video.js fetches it when it comes near the viewport);
 // - the inlined CSS and the standalone .css files are minified.
@@ -139,6 +139,14 @@ function minifyCss(css) {
     .trim();
 }
 
+const FIRST_SCREEN_CHARACTERS = 1500;
+
+function isBelowFirstScreen(html, offset) {
+  const above = html.slice(html.indexOf("<main"), offset);
+  const text = above.replace(/<details\b[\s\S]*?<\/details>|<[^>]*>/g, "").replace(/\s+/g, " ");
+  return text.length > FIRST_SCREEN_CHARACTERS;
+}
+
 const ATTRS = `((?:"[^"]*"|'[^']*'|[^'">])*)`;
 // Comments and scripts are matched so that nothing inside them is rewritten.
 const TOKEN = new RegExp(
@@ -149,12 +157,12 @@ const TOKEN = new RegExp(
 
 function optimize(html) {
   let images = 0, videos = 0;
-  const out = html.replace(TOKEN, (whole, styleAttrs, css, img, video, videoBody) => {
+  const out = html.replace(TOKEN, (whole, styleAttrs, css, img, video, videoBody, offset) => {
     if (css !== undefined) return `<style${styleAttrs}>${minifyCss(css)}</style>`;
     if (img !== undefined) {
       let add = sizeAttrs(img, sizeOf(attr(img, "src")));
-      // the first image may be in view when the page opens, so it is not delayed
-      if (images++ > 0 && !has(img, "loading")) add += ' loading="lazy"';
+      // a first image near the top may be in view when the page opens, so it is not delayed
+      if ((images++ > 0 || isBelowFirstScreen(html, offset)) && !has(img, "loading")) add += ' loading="lazy"';
       if (!has(img, "decoding")) add += ' decoding="async"';
       return `<img${img.replace(/\s*\/?$/, "")}${add}>`;
     }
