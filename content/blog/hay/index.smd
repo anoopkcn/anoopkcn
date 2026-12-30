@@ -1,352 +1,134 @@
 ---
-.title  = "Writing hay, a fuzzy finder in Zig",
+.title  = "hay: a grep tool 10x faster than ripgrep(rg)",
 .date   = .date("2026-11-24T22:15:00"),
 .authors = ["Anoop K Chandran"],
 .layout = "post.shtml",
-.custom = {"math": false, "toc": true, "abstract":"How fast can a fuzzy picker pick, if you only need it to pick and nothing else?"},
+.custom = {"math": false, "toc": true, "edited": "2026-12-30T00:00:00", "abstract":"Even on one thread, Hay searched a 50 MB log 3.4x as fast as ripgrep. One extra digit in the regex nearly erased that lead without changing a single match."},
 .draft  = false,
 ---
 
-# Writing hay, a fuzzy finder in Zig
+# hay: a grep tool 10x faster than ripgrep(rg)
 
-I've used [fzf](https://github.com/junegunn/fzf) for years and I like it a lot. I use it to search my shell history and to `cd` into directories. When I used tmux, I had a few lines of shell around fzf to switch sessions as well. In all three cases I already had the list and I knew what to do with the line I picked. I wrote [hay](https://github.com/anoopkcn/hay) because I was curious how fast I could make the part in between.
+[Hay](https://github.com/anoopkcn/hay) started as a fuzzy finder written in Zig. It now combines the everyday uses of [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`), [`fd`](https://github.com/sharkdp/fd) and [`fzf`](https://github.com/junegunn/fzf) in one command.
 
-Here is my fuzzy `cd`, reduced to one line, with hay in place of fzf.
+All three solve the same basic problem of finding the strings that match a pattern. `rg` searches lines in files, `fd` searches file names and `fzf` lets you pick a match from any list you pass to it.
 
-```sh
-cd "$(fd --type d | hay)"
-```
+To a search function, a file path is just another line of text. That makes it possible to choose what to search, how to match it and whether to print the results or pick one.
 
-`fd` lists the directories. I type a few letters and press `Enter`. The shell passes the directory I picked to `cd`.
+## [Searching paths and contents]($heading.id('searching-paths-and-contents'))
 
-I'd hardly ever used fzf's preview window, custom key bindings or query operators, so I left those out of hay. I did care quite a bit about which directory came up first.
-
-Given `src-old/` and `project/src/`, I'd like to type `src`, press `Enter` and end up in `project/src/`. An early version of hay would have taken me to `src-old/`.
-
-## [Which line comes first?]($heading.id('what-hay-does'))
-
-To see how hay ranks the matches, I use `-f` (`--filter`). It takes the query on the command line and prints every match, best first.
+Take `RegexFilter.zig` in [Hay's source tree](https://github.com/anoopkcn/hay/tree/v0.10.0/src). One flag separates finding the file from finding the code that imports it.
 
 ```console
-$ printf '%s\n' main/src.zig src/model/main.zig src/main.zig | hay -f srcmain
-src/main.zig
-src/model/main.zig
+$ hay -f RegexFilter.zig --in src
+src/RegexFilter.zig
+
+$ hay RegexFilter.zig --in src
+src/Regex.zig:8:29:pub const Filter = @import("RegexFilter.zig");
 ```
 
-All three paths contain the seven letters in `srcmain`. In `main/src.zig` they're in the wrong order. If I search for `src main`, I get all three paths. The two terms can occur in either order. An uppercase letter makes just that term case sensitive.
+With `-f`, Hay searches the paths under `src`. Drop `-f` and it searches the contents of those files. The second result gives the file, line and column where the name occurs.
 
-To decide which match comes first I followed fzf's scoring model fairly closely. Letters that start a word or follow one another get a bonus, and gaps cost points. I also give a bonus for matching the file name.
-
-Getting that last bit right took a few attempts. Initially the whole query had to match inside the file name to earn the bonus. That ruled out a bonus for `src/main.zig`, exactly the sort of file I'd be looking for if I typed `srcmain`.
-
-So I tried giving the full bonus if any term matched the file name. Then a search for `build zig` put `build-web/fuzz.zig` ahead of `init/build.zig`. Every Zig file got the full bonus on account of its extension.
-
-I [changed the calculation](https://github.com/anoopkcn/hay/commit/6ddfc289478520f08fbc30dcb26b988dc6d6ee81) to use only the scores of the terms that matched in the file name. I also counted a term if its best match ended there. That way `srcmain` earns the bonus for `src/main.zig`, and a match for `build` in the file name matters again.
-
-## [A million paths]($heading.id('where-the-time-goes'))
-
-I put the paths of a million files on my Mac into a text file. It came to 111 MB, with a median path length of 104 bytes. When I ran `hay -f srcmain` on it I got **268,289 matches**.
-
-It took hay **15.3 ms** to read the file, rank all those matches and write them to `/dev/null`. That's useful to know if I'm going to put hay in a script. In the terminal, though, I can see only a screenful of matches. And once `fd` has finished, I have all the paths in memory for as long as I keep typing.
-
-So I measured the search separately. With the paths in memory, finding the best 100 matches for `srcmain` took **4.0 ms** on the 12 cores of my Mac.
-
-[I timed searches for the best 100 matches with hay on one core and on all 12 cores. For comparison, the grey bars show how long it took me to check each path a byte at a time and score every match on one core.](<$image.asset('fig-layers.svg').attrs('full').alt('For main, the simple search took 280 ms and hay took 9.3 ms on one core and 1.4 ms on 12. For srcmain the times were 243, 28 and 4 ms.')>)
-
-The simple version in [my benchmark](https://github.com/anoopkcn/hay/blob/v0.2.1/src/bench.zig) also records which letters to highlight, so the grey bars include that extra work. I timed it once per query and took the fastest of seven searches for hay. Neither timing includes reading the file or drawing the list.
-
-Both figures and the table use this list of a million paths and [hay 0.2.1](https://github.com/anoopkcn/hay/tree/v0.2.1). I also timed individual changes as I went along, on my Mac and on a Linux laptop with an Intel Core 5 210H. For those measurements I used earlier lists of just under a million paths, between 105 and 115 MB.
-
-### [One more letter]($heading.id('typing-narrows-the-search'))
-
-By the time I've typed `READM`, only 2,934 of the million paths still match. When I add the `E`, hay can limit the search to those 2,934. That last search took 0.12 ms. Searching the full list for `README` took 0.82 ms.
-
-I can't just keep the best 100 from the previous search. Number 101 for `READM` could be the best match for `README`. So I keep a bitmap with one bit per line to record **every** match, including the ones I never score.
-
-Sometimes it's the list that changes. I can start typing while `fd` is still listing directories. I used to go through all the previous matches again every time more lines arrived. In one test it took 3.4 seconds to feed hay a million lines. In those 3.4 seconds I managed to use about 9 seconds of CPU time across the cores. [Keeping the results and searching only the new lines](https://github.com/anoopkcn/hay/commit/0863b8a2237188b350c0b905976d8023b12bdcbe) brought that down to about half a second of CPU time.
-
-## [Looking for srcmain]($heading.id('rejecting-a-line-with-one-comparison'))
-
-Suppose I've typed `src`. I know which paths contain those three letters in order. When I add an `m`, do I have to read all those paths again just to find out which ones contain an `m`?
-
-I use a 64-bit integer to remember which characters occur in a line. Each letter of the English alphabet gets one bit, with `m` and `M` sharing a bit. Each digit gets a bit of its own. I divide the remaining bits among the other byte values.
-
-```zig
-pub fn lineMask(line: []const u8) u64 {
-    var mask: u64 = 0;
-    for (line) |c| mask |= @as(u64, 1) << mask_bits[c];
-    return mask;
-}
-```
-
-I build a similar mask for the query. If the line has every bit set that the query needs, I keep it as a candidate.
-
-I picked Zig for no particular reason. I could just as well have written hay in C. I did come to like Zig's vector types, though. With `@Vector` I can write that test for 64 lines at a time.
-
-```zig
-const masks: @Vector(64, u64) = chunk.masks[first..][0..64].*;
-candidates &= @bitCast((masks & wanted) == wanted);
-```
-
-In `masks` each bit stands for a character or a group of characters in one line. In `candidates` each bit stands for one of the 64 lines. If the bit for `m` is missing from a line's mask, I can skip that line altogether.
-
-I build the masks the first time a search visits a group of lines. On 115 MB of input that took about 45 ms of CPU time. I get to reuse them with every subsequent keystroke. With `hay -f` I was building them, using them once and throwing them away. [Leaving them out of filter mode](https://github.com/anoopkcn/hay/commit/a7bffa49e53b11ab89df62775b0c048f48f20f4a) saved 3 to 4 ms per run.
-
-### [Finding the letters in order]($heading.id('finding-the-characters-with-vectors'))
-
-`main/src.zig` and `src/main.zig` have identical masks. To tell them apart I have to look at the bytes of each path.
-
-I use vector instructions (SIMD) to compare a block of bytes with `s` in one go. The result has a bit set wherever there's an `s`. Counting the trailing zeros with `@ctz` gives me the position of the first one. I then look for `r` in the same block, ignoring everything up to and including the `s`. I only load the next block when I run out of places to look in this one.
-
-```zig
-fn locateTerm(t: *const Term, hay: []const u8, span: *Span) bool {
-    var i: usize = 0;
-    var at: usize = 0;
-    scan: while (at < hay.len) : (at += scan_len) {
-        const v = loadScan(hay, at);
-        var live = firstLanes(hay.len - at);
-        while (true) {
-            const hits = eqMask(v, t, i) & live;
-            if (hits == 0) break;
-            const lane = @ctz(hits);
-            span.first[i] = @intCast(at + lane);
-            i += 1;
-            if (i == t.len) break :scan;
-            // Later characters must come after this one.
-            live &= ~@as(ScanMask, 1) << @intCast(lane);
-        }
-    }
-    return i == t.len;
-}
-```
-
-`live` keeps track of which positions I can still use. It also excludes bytes past the end of the line. In this version of hay I made sure there were always at least 64 readable bytes after the last line. For a case-insensitive comparison with a letter, `eqMask` sets bit `0x20` in each byte, which converts uppercase ASCII letters to lowercase.
-
-I tried one vector register per step and then two. With two, the loop branches half as often when scanning a long path. I measured up to a 22% improvement on my Mac with NEON (32 bytes per step) and up to 8% on the Linux laptop with AVX2 (64 bytes per step).
-
-### [Which m should I pick?]($heading.id('scoring-a-row-at-a-time'))
-
-The scan gives me the earliest position of each letter. If I used those positions to highlight `srcmain` in `src/model/main.zig`, this is what I'd get.
-
-```console
-src/model/main.zig
-^^^ ^      ^^^
-```
-
-I've picked the `m` in `model` and the `ain` in `main`. I'd like to pick the second `m`.
-
-```console
-src/model/main.zig
-^^^       ^^^^
-```
-
-Either way I skip seven bytes. Taking the second `m` leaves me with a single gap and all four letters of `main` together.
-
-Each matched letter earns 16 points, with a bonus of up to 10 for starting a word or continuing a run. The first letter of a term gets its bonus twice. A gap costs 3 points for the first byte and 1 for each additional byte. With the file name bonus included, hay gives `src/model/main.zig` 208 points and `src/main.zig` 215.
-
-To choose between the two occurrences of `m`, I use dynamic programming. Imagine a table with one row per letter of `srcmain` and one column per byte of the path. Each cell holds the best score so far if I match that letter at that position. When I get to the `a`, am I better off continuing from the `m` immediately to its left, or taking the score of the earlier `m` and paying for the gap?
-
-Both scores come from the row for `m`. So I only need to keep two rows, and I can work on several columns of the `a` row in parallel. I borrowed the idea from [frizbee](https://github.com/saghen/frizbee).
-
-The awkward part is finding the best earlier score after charging one point for each extra byte of the gap. If a score is 30 at one column, it's worth 29 at the next, 28 at the one after that, and so on. In a loop I'd subtract one from the running maximum at each step and compare it with the score at that column.
-
-For a vector of 16 columns I can do this in four steps. I shift a copy of the scores one place to the right, subtract one and keep the larger value at each position. I repeat with shifts of 2, 4 and 8, subtracting the distance each time. Each step doubles the number of columns covered.
-
-```zig
-fn decayScan(
-    comptime T: type,
-    comptime lanes: comptime_int,
-    x: @Vector(lanes, T),
-    carry: T,
-) @Vector(lanes, T) {
-    const V = @Vector(lanes, T);
-    var max = x;
-    comptime var shift = 1;
-    inline while (shift < lanes) : (shift *= 2) {
-        max = @max(max, std.simd.shiftElementsRight(max, shift, 0) -| @as(V, @splat(shift)));
-    }
-    const ramp = std.simd.iota(T, lanes) + @as(V, @splat(1));
-    return @max(max, @as(V, @splat(carry)) -| ramp);
-}
-```
-
-`carry` brings in the result from the preceding vector. Zig's `-|` stops the subtraction at zero. The [scoring loop](https://github.com/anoopkcn/hay/blob/v0.2.1/src/match.zig#L492-L572) charges the 3 points for opening the gap separately.
-
-I only fill the part of the table from the first possible `s` to the last possible `n`. For terms of up to nine bytes the score fits in a byte, so I can work on twice as many columns at a time as with 16-bit scores. For unusually long lines I limit the table to 2,048 columns and 32,768 cells. Beyond either limit I take the first match and work backwards from its end to shorten it.
-
-## [Finding the best 100]($heading.id('not-scoring-lines-that-cannot-win'))
-
-On an earlier list of 962,665 paths, `srcmain` matched 135,092. To find the best 100 I was scoring all 135,092.
-
-Once I have 100 matches, a new one only has to beat number 100 to get in. If I can rule that out cheaply, I can set its bit in the bitmap and move on.
-
-I keep the best matches in a min-heap. That puts the worst of the 100 at the top, where it's easy to find. I pack the three things I use to rank a match into a single integer.
-
-```zig
-pub const Hit = packed struct(u64) {
-    /// The complement of the line's index, so that earlier lines rank higher.
-    line_inverted: u32,
-    /// What the line's length lacks to 65535, or 0 for a longer line.
-    brevity: u16,
-    score: u16,
-};
-```
-
-Zig puts the last field in the most significant bits. A single integer comparison gives me the higher score, then the shorter line, then the one that came earlier in the input. In this version, lengths of 65,535 bytes and above tie.
-
-At first I gave each worker thread a heap of its own. On 12 cores it took a while for any one worker to collect 100 good matches, even when the workers already had plenty between them. I [gave them one heap to share](https://github.com/anoopkcn/hay/commit/0523038787b098c75054889655df9513cdf3490a). They take a lock to add matches in batches, and every worker can read the current cutoff without taking the lock. A search for `main` went from 3.5 ms to 2.5 ms.
-
-How do I tell if a match can beat that cutoff without scoring it? I started by assuming the letters were all consecutive and earned the largest bonus possible for that line. For `srcmain` that estimate was so generous I still had to score all 135,092 matches.
-
-The forward scan gave me the earliest place each letter could occur. By running the scan backwards I could also find the latest. In `src/model/main.zig` there are eight bytes between the last possible `c` and the first possible `a`. I only have one letter, `m`, to match in between. Whichever `m` I pick, I'll have to skip seven bytes. Even if I can put them all in one gap, that costs 9 points. I can deduct those 9 points from my estimate before I start filling the table.
-
-With [that tighter upper bound](https://github.com/anoopkcn/hay/commit/a6acfd6cb91becd538d49385e9e45c0aa946fe34) I had **14,438** lines left to score. The search took 2.54 ms, down from 3.72 ms on the same list.
-
-The backwards scan itself costs about a third as much as scoring a line. For `zig std mem` it made the search 6% slower on Linux. So each worker counts how often the scan saves it any work. If it rules out fewer than a third of the last 256 candidates, the worker skips it for the next 1,024 and then tries again.
-
-### [Typing ahead of the search]($heading.id('the-interface'))
-
-I used 100 for the benchmark. In the terminal hay keeps 128 matches or two screenfuls, whichever is larger. It fetches more as I scroll down.
-
-The list opens below the cursor and takes up 40% of the window unless I specify a different `--height`. I can mark several lines with `Tab` and pick them all with `Enter`.
-
-If I type `srcmain` quickly, I may have typed `in` by the time the search for `srcma` finishes. The workers check for a new query between chunks of up to 4,096 lines. If I've typed ahead, they drop the old search and take the latest query.
-
-What if I press `Enter` immediately after the `n`? The list on screen might still be for `srcmai`. I [hold on to keys that act on the list](https://github.com/anoopkcn/hay/blob/v0.2.1/src/Interface.zig#L325-L398), including the arrow keys and `Enter`, until the search finishes. Then I apply them in order.
-
-Since the list will stay put in the meantime, I can redraw just the prompt. That got rid of a flicker and cut the amount of data sent to the terminal while typing `srcmain` on 200,000 lines from 30.3 KB to 16.5 KB.
-
-## [Ranking every match]($heading.id('ranking-and-printing-every-match'))
-
-Most of the work I'd done to avoid scoring lines was of no use to `hay -f`. I had to rank every match. To see where the time went I tried two queries, `qzxjkv` and `m`.
-
-### [Reading the file]($heading.id('reading-the-input'))
-
-`qzxjkv` hardly matched anything. On a 105 MB file, `hay -f qzxjkv` took about 14 ms, of which **12 ms** went into reading the file.
-
-I was making a separate call to find each newline. I already had code to look for an `s` in a block of bytes. I could just as well look for every newline in a block.
-
-```zig
-const block: Block = slab[at..][0..block_len].*;
-var newlines: u64 = @bitCast(block == @as(Block, @splat('\n')));
-while (newlines != 0) : (newlines &= newlines - 1) {
-    try s.addLine(slab, at + @ctz(newlines) + 1);
-}
-```
-
-`@ctz` finds the first newline. `newlines &= newlines - 1` clears its bit, leaving the next newline for the next iteration.
-
-I also changed how I store the lines as they come in. I use blocks of 32 MiB that stay in place so the search threads can read them while more input arrives. Aligning the blocks on 2 MiB boundaries lets Linux use huge pages. On a 115 MB input, [those two changes](https://github.com/anoopkcn/hay/commit/50aff600f4e1a67e43006697ce2a93fedbc95e01) brought a filter run with very few matches down from 72 ms to between 40 and 48 ms on Linux, and from 30 ms to 23 ms on my Mac.
-
-For `hay -f qzxjkv < paths.txt` I tried reading the file on 12 threads. The read itself took 6 ms, compared with 7 ms on one thread. I was still copying the same 105 MB into fresh memory.
-
-So I [mapped the file into memory](https://github.com/anoopkcn/hay/commit/ee85a6e87fe5c5146e2816fcbcbfb6b99ceb4cdc) with `mmap` and used the threads to find the line breaks instead. Each thread takes a 2 MiB piece at a time. If a line straddles two pieces, the thread that has the start of the line gets to finish it. Reading and splitting the 105 MB file went from 11.5 ms to 2.8 ms on my Mac and from 36 ms to 6.5 ms on Linux.
-
-### [Sorting and printing the results]($heading.id('sorting-and-printing'))
-
-At the other extreme, `m` matched 828,529 of the 962,665 paths in one of my lists. Here I spent 16 of the 47 ms of a filter run just sorting the matches.
-
-The order I wanted was by score, then by length, then by position in the input. I could get the last one for free. Each worker writes the matches for its chunk into a separate part of the output array. Reading the chunks in order gives me the matches in input order, regardless of which worker finished first.
-
-That left two 16-bit integers per match. By counting how often each value occurred I could work out where the matches for that value belonged in the sorted list. I used [two passes of a stable counting sort](https://github.com/anoopkcn/hay/blob/v0.2.1/src/Searcher.zig#L389-L427), first by length and then by score. Each pass preserves the order of equal entries, so two lines with the same score and length still come out in input order. Searching and ranking alone went from 18.8 ms to 4.8 ms for `m`.
-
-I now had a sorted list of positions pointing all over the input file. Copying each line to the output often meant waiting for it to arrive in the CPU cache. I tried asking the CPU for the line I'd need 16 matches later.
-
-```zig
-const ahead = 16;
-for (hits, 0..) |hit, i| {
-    if (i + ahead < hits.len) {
-        const later = store.line(hits[i + ahead].line());
-        @prefetch(later.ptr, .{});
-        @prefetch(later.ptr + 64, .{});
-    }
-    try out.writeAll(store.line(hit.line()));
-    try out.writeByte('\n');
-}
-```
-
-I timed [the copy loop on its own](https://github.com/anoopkcn/hay/commit/c64bf88cdb0a9d8a3c943f89a6228e3508124446). Copying those 828,529 lines took 11.0 ms without the prefetch and 6.3 ms with it.
-
-## [Checking my results]($heading.id('keeping-it-correct'))
-
-For a query like `srcmain`, how would I notice if I'd missed a match somewhere in those 268,289 lines?
-
-I still use the simple scoring code to work out which letters to highlight on screen. That gives me a way to [test the vector code on random input](https://github.com/anoopkcn/hay/blob/v0.2.1/src/match.zig#L1181-L1237). I check that the two versions give the same score and that the score never exceeds either upper bound.
-
-I also compare the results after typing another character or adding more lines with those of a fresh search. For 40 queries on the list of 962,665 paths, I checked that the 100 matches I kept were the first 100 I'd have got by ranking every match, in the same order.
-
-## [Running the same queries with fzf]($heading.id('how-it-compares-with-fzf'))
-
-Since fzf also has a `-f` option, I could give both programs the same file and time them from start to finish.
-
-[I timed both programs in filter mode on the same million paths. The biggest difference was for m, where both programs had to print nearly 880,000 lines.](<$image.asset('fig-speed.svg').attrs('full').alt('Across six queries hay took 5.9 to 20.3 ms and fzf took 41.6 to 644.2 ms, including input and output.')>)
-
-| Query | hay matches | hay 0.2.1 | fzf 0.75.0 |
-|---|---:|---:|---:|
-| `m` | 879,765 | 20.3 ms | 644.2 ms |
-| `main` | 560,165 | 19.4 ms | 466.2 ms |
-| `srcmain` | 268,289 | 15.3 ms | 266.5 ms |
-| `zig std mem` | 199,085 | 13.6 ms | 262.6 ms |
-| `README` | 2,002 | 6.4 ms | 43.2 ms |
-| `qzxjkv` | 148 | 5.9 ms | 41.6 ms |
-
-I ran these tests on 24 November 2026 on an Apple M6 with 12 cores. I used a Python script to start each program with the 111 MB file as standard input and `/dev/null` as standard output. The table gives the fastest of seven runs for each query.
-
-The two programs agreed on which lines matched, with one exception. For `zig std mem`, fzf found one more path. It contained the letter `Ƭ`, which fzf treats as a `t`. I only fold the case of ASCII letters in hay.
-
-Mapping the file saved hay about 9 ms per run. In my fuzzy `cd` the input comes through a pipe, so I lose that saving. And these are timings for filter mode only. I haven't measured how long fzf takes per keystroke.
-
-### [Trying it on your own files]($heading.id('getting-it'))
-
-You can run the search benchmark on your own files with Zig 0.17.1. Run these commands in a checkout of [hay 0.2.1](https://github.com/anoopkcn/hay/tree/v0.2.1), replacing `~/projects` with the directory you want to search.
+If you can't quite remember the name, you can let `fd` list the paths and `fzf` narrow them down as you type.
 
 ```sh
-fd --type f . ~/projects > paths.txt
-zig build bench -- paths.txt main srcmain README
+fd -t f . src | fzf
 ```
 
-You can build that version with `zig build --release --prefix ~/.local`. The `x86_64` release binaries leave out AVX2 so they can run on older CPUs. On my Linux laptop the slowest search took 20% longer with the release binary than with a local build.
-
-To install the latest release in `~/.local/bin` on Linux or macOS (`x86_64` or `aarch64`), run the [install script](https://github.com/anoopkcn/hay/blob/main/install.sh).
+Hay can do both in one command.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/anoopkcn/hay/HEAD/install.sh | sh
+hay -fzp --in src
 ```
 
-The README has the [`Ctrl-R` functions for zsh and bash](https://github.com/anoopkcn/hay#search-the-shell-history-with-ctrl-r). For files, branches and tmux sessions the commands are much the same as the `cd` example.
+The `-z` flag turns on fuzzy matching and `-p` opens the picker. You can drop `-f` here too. With `hay -zp --in src`, you can pick a line of code by typing a few of its letters.
 
-```sh
-vim "$(fd --type f | hay)"
-git switch "$(git branch --format='%(refname:short)' | hay)"
-tmux switch-client -t "$(tmux list-sessions -F '#{session_name}' | hay)"
-```
+## [What changes with one more letter?]($heading.id('one-more-letter'))
 
-## [Back to cd]($heading.id('back-to-cd'))
-
-So why did [the earlier version of hay](https://github.com/anoopkcn/hay/tree/b164eeb1b65149fdd97915bb388ed6d49d4e8be5) prefer `src-old/`?
+Type `rgx` in the file picker and three of the 23 paths match. All three contain the letters `r`, `g` and `x` in that order.
 
 ```console
-$ fd --type d | hay -f src
-src-old/
-project/src/
+src/Regex.zig
+src/RegexFilter.zig
+src/RegexSyntax.zig
 ```
 
-I'd defined the name of a file as everything after the last `/` in its path. And `fd` puts a `/` at the end of every directory it prints.
+Add an `f` and only `src/RegexFilter.zig` remains. Hay can [limit that search to the three paths above](https://github.com/anoopkcn/hay/blob/v0.10.0/src/Session.zig#L40-L50). Anything that didn't match `rgx` can't match `rgxf`.
 
-As far as my scoring function was concerned, both directories had the same name, the empty string. Neither got the file name bonus. The `src` at the beginning of `src-old/` scored a little more than the `src` after a slash in `project/src/`.
+The best match for `rgx` just disappeared. On a longer list, the best match for `rgxf` might have been several screens down. That's why Hay [keeps one bit per path](https://github.com/anoopkcn/hay/blob/v0.10.0/src/Searcher.zig#L365-L388) to remember every match, including the ones you never saw.
 
-I [changed hay to ignore the trailing slash](https://github.com/anoopkcn/hay/commit/3b9b8e37e5018c12b0379dd5d30f2fb0f530aeed) just long enough to work out the name. Now `src` is an exact match for the name of the second directory.
+Hay also [keeps a 64-bit summary](https://github.com/anoopkcn/hay/blob/v0.10.0/src/match.zig#L125-L150) of the characters in each path. One bit tells it whether the path contains an `f` or `F`. That bit alone rules out `Regex.zig` and `RegexSyntax.zig` without reading either path again. For `RegexFilter.zig`, Hay still has to check that the `F` comes after the `x`.
 
-```console
-$ fd --type d | hay -f src
-project/src/
-src-old/
-```
+## [Ranking every match]($heading.id('ranking-every-match'))
 
-The shell gets back exactly what `fd` printed, trailing slash and all. I didn't have to change my `cd` command.
+When you run `hay -z` without the picker, there's no next keystroke. Hay [skips building those summaries](https://github.com/anoopkcn/hay/blob/v0.10.0/src/main.zig#L665-L676) and ranks every match. On [a million generated paths](https://github.com/anoopkcn/hay/blob/cde933506c1417bb3a6b6f310974752b7eb24444/README.md?plain=1#L55-L61), these two commands found the same 375,000 paths.
 
 ```sh
-cd "$(fd --type d | hay)"
+hay -z main < paths.txt
+fzf --filter=main < paths.txt
 ```
 
-I type `src`, press `Enter` and I'm in `project/src/`.
+Hay gives each match a score, rewarding letters that start a word or follow one another. Shorter paths win ties. To sort the results, Hay [counts how many paths earned each score](https://github.com/anoopkcn/hay/blob/v0.10.0/src/Searcher.zig#L494-L544). If 200 paths scored more than 90 points, the first path with 90 points goes straight into position 201.
+
+In the [release benchmarks](https://github.com/anoopkcn/hay/blob/6f3658b320df0a264400f0b8d88e575ebb439bb1/README.md#performance), Hay 0.10.0 took **11.4 ms** and fzf 0.77.0 took **269 ms**. Those times include reading the file and printing the results. They don't tell you how long either picker takes to respond to a keystroke.
+
+## [Finding slow requests in a log]($heading.id('checking-the-duration-first'))
+
+The code in [`RegexFilter.zig`](https://github.com/anoopkcn/hay/blob/v0.10.0/src/RegexFilter.zig#L52-L102), the file we picked earlier, uses a similar trick to rule out lines. It looks for short pieces of text that every match for a regular expression must contain.
+
+[Blood's 50 MB test log](https://github.com/anoopkcn/hay/blob/cde933506c1417bb3a6b6f310974752b7eb24444/README.md?plain=1#L65-L78) records which service handled each request and how long it took. The `-e` flag tells Hay to use a regular expression. This one finds requests to services `svc-00` through `svc-15` that took at least 800 milliseconds.
+
+```console
+$ hay -e 'svc-(0[0-9]|1[0-5]).*ms=[89][0-9]{2}' < log.txt | wc -l
+   28166
+```
+
+The expression starts with `svc-`. Looking for that first seems reasonable until you notice that every line contains it.
+
+The duration is more useful. The log always uses three digits for milliseconds, so every matching line must contain `ms=8` or `ms=9`. Hay tries both checks on a sample of the log and picks the one with fewer hits.
+
+| What the line contains | Lines |
+|---|---:|
+| `svc-` | 500,000 |
+| `ms=8` or `ms=9` | 56,233 |
+| A match for the full expression | 28,166 |
+
+Hay still reads the whole file, but it can skip the full regular expression on **nearly 89% of the lines**. The second request in the log shows why the remaining lines need another check. It took 823 ms, but it went to `svc-18`.
+
+On one thread, Hay was **3.4x as fast** as `rg` on this search. Ripgrep also optimizes regular expressions. For this pattern, `rg --trace` reports that it skipped an extra check for required text because it considered the expression already optimized.
+
+There's a simple way to test how much the shortcut helps Hay. Change `[89]` to `[889]`. Both match either an 8 or a 9, but repeating the `8` [stops Hay from looking for `ms=8` and `ms=9` in one pass](https://github.com/anoopkcn/hay/blob/v0.10.0/src/Regex.zig#L247-L270).
+
+In a separate test with one thread each, Hay and `rg` printed the same 28,166 lines with both patterns, byte for byte. With the extra `8`, Hay's lead almost disappeared.
+
+## [Searching one file on several cores]($heading.id('sharing-one-file'))
+
+With the original pattern and default settings, Hay searched the log in **a tenth of the time** it took `rg`. Hay used 12 threads to search the file and `rg` used one.
+
+| Search | Hay 0.10.0 | ripgrep 16.0.0 |
+|---|---:|---:|
+| One file, one thread each | 7.29 ms | 24.5 ms |
+| One file, default settings | 2.43 ms | 24.3 ms |
+| 72 files, default settings | 3.07 ms | 9.22 ms |
+
+The [benchmarks](https://github.com/anoopkcn/hay/blob/6f3658b320df0a264400f0b8d88e575ebb439bb1/README.md#performance) ran on a 12-core Apple M6 with output sent to `/dev/null`. Each tool ran three batches of 100 searches for the log and three batches of 50 for the paths. The reported time is the middle of the three batch medians.
+
+The `< log.txt` in the command lets Hay read from any point in the file. Hay [divides the file into 256 KiB chunks](https://github.com/anoopkcn/hay/blob/v0.10.0/src/main.zig#L455-L574). Each worker takes the next available chunk as soon as it's free, so faster cores naturally get through more chunks.
+
+A chunk can end halfway through a line, even in the middle of `ms=823`. The main thread joins the two pieces and checks the complete line. It also prints the matches in file order, regardless of which worker finished first.
+
+If you pipe the log into Hay, it can't jump ahead. It has to read the data as it arrives. And if you split the same log into 72 files, `rg` can search several files at once too. Hay's lead drops from 10x to 3x.
+
+## [Back to the picker]($heading.id('back-to-the-picker'))
+
+So far we've counted 28,166 slow requests. To inspect one of them, drop `| wc -l` and add the same `-p` flag you used to pick a file.
+
+```sh
+hay -ep 'svc-(0[0-9]|1[0-5]).*ms=[89][0-9]{2}' < log.txt
+```
+
+Press `Enter` on the first match and Hay prints the line for a request to `svc-06` that took 867 ms.
+
+The search for `RegexFilter.zig` started with 23 paths. This one started with half a million log entries. Hay found a cheap way to narrow down each list. Checking one bit ruled out two of the three paths that matched `rgx`. Checking the first digit of the duration ruled out nearly nine in ten log entries.
+
+The picker doesn't need to know whether the lines that remain came from a directory listing or a log file. That's what makes the jobs of `fd`, `rg` and `fzf` fit together so well. Once you have a search that works in a script, you can add `-p` and use it interactively.
